@@ -1,10 +1,12 @@
 package com.danielfontz.gerenciamento_eventos.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.ExternalDocumentation;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.tags.Tag;
 import org.springframework.context.annotation.Bean;
@@ -13,38 +15,33 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * Configuração global do OpenAPI Document (lido pelo Swagger UI).
+ * Metadados globais da documentação OpenAPI/Swagger.
+ * Os grupos de versão (1.1.0 e 2.0) ficam isolados em OpenApiVersionGroups.
  */
 @Configuration
 public class OpenApiConfig {
+
+    public static final String API_KEY_SCHEME = "ApiKeyAuth";
 
     @Bean
     public OpenAPI gerenciamentoEventosOpenAPI() {
 
         Info info = new Info()
                 .title("API de Gerenciamento de Eventos")
-                .version("1.1.0")
+                .version("2.0.0")
                 .description("""
                         ## Visão Geral
                         
                         API RESTful para gerenciamento de eventos, locais, palestrantes, 
                         participantes e inscrições.
                         
-                        ## Recursos
+                        ## Recursos Avançados
                         
-                        - **Eventos** — CRUD + busca por título, status, cidade e período
-                        - **Locais** — CRUD + busca por cidade, nome e endereço
-                        - **Palestrantes** — CRUD + busca por nome e especialidade
-                        - **Participantes** — CRUD + busca por nome
-                        - **Inscrições** — CRUD + busca por status, evento, participante e período
-                        
-                        ## Padrões
-                        
-                        - Spring Boot 4.1.1 + Java 27
-                        - Spring Data JPA + H2
-                        - HATEOAS (links `self`, `update`, `delete`)
-                        - Paginação (`page`, `size`, `sort`)
-                        - Bean Validation
+                        - **Autenticação (`X-API-Key`):** operações `POST`, `PUT` e `DELETE` exigem chave válida (clique em **Authorize**). Chaves padrão: `dev-admin-key-2026` (`ADMIN`) e `dev-user-key-2026` (`USER`).
+                        - **Idempotência (`X-Idempotency-Key`):** envie uma chave única em requisições `POST` para evitar duplicidade acidental.
+                        - **Rate Limiting:** limite por cliente/IP com headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` e `Retry-After` (HTTP 429).
+                        - **Versionamento (`X-API-Version`):** suporte às versões `1` (1.1.0) e `2` (2.0) em `GET /eventos` e `GET /eventos/{id}`.
+                        - **CORS, HATEOAS & Paginação:** origens configuradas, links navegáveis em recursos e relacionamentos, e limite seguro de página.
                         """)
                 .contact(new Contact()
                         .name("Daniel David Fuentes")
@@ -56,12 +53,13 @@ public class OpenApiConfig {
 
         List<Server> servers = List.of(
                 new Server()
-                        .url("https://gerenciamento-eventos.onrender.com")
-                        .description("Servidor de Produção")
+                        .url("/")
+                        .description("Servidor Atual")
         );
 
         List<Tag> tags = List.of(
-                new Tag().name("Eventos").description("Gerenciamento de eventos"),
+                new Tag().name("Chaves de API").description("Geração e gerenciamento de chaves de API (X-API-Key)"),
+                new Tag().name("Eventos").description("Gerenciamento de eventos (suporta X-API-Version 1 e 2)"),
                 new Tag().name("Locais").description("Gerenciamento de locais"),
                 new Tag().name("Palestrantes").description("Gerenciamento de palestrantes"),
                 new Tag().name("Participantes").description("Gerenciamento de participantes"),
@@ -72,10 +70,17 @@ public class OpenApiConfig {
                 .description("Repositório do projeto")
                 .url("https://github.com/danielfontz/gerenciamento-eventos");
 
+        SecurityScheme apiKeyScheme = new SecurityScheme()
+                .type(SecurityScheme.Type.APIKEY)
+                .in(SecurityScheme.In.HEADER)
+                .name(WebConfig.API_KEY_HEADER)
+                .description("Chave de API para operações de escrita (ex: dev-admin-key-2026)");
+
         return new OpenAPI()
                 .info(info)
                 .servers(servers)
                 .tags(tags)
-                .externalDocs(externalDocs);
+                .externalDocs(externalDocs)
+                .components(new Components().addSecuritySchemes(API_KEY_SCHEME, apiKeyScheme));
     }
 }

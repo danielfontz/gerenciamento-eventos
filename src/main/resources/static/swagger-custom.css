@@ -1,13 +1,71 @@
-/* ============================================================
- * Swagger UI — Tema limpo (seguro, sem quebrar comportamento)
- * ============================================================ */
+/* ==========================================================================
+ * Swagger UI — Tactile UI (Tema Claro & Tema Escuro)
+ * Botões pill/circulares táteis com elevação sutil, borda especular e brilho interno
+ * ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+    --bg: #f4f4f6;
+    --surface: #ffffff;
+    --surface-soft: #f8f8fa;
+    --ink: #111113;
+    --muted: #5c5f6a;
+    --border: rgba(0, 0, 0, 0.08);
+    --border-strong: rgba(0, 0, 0, 0.14);
+
+    /* Tactile Light Button Tokens (estilo pill suave elevado) */
+    --btn-bg: linear-gradient(180deg, #f6f6f8 0%, #eaecef 100%);
+    --btn-bg-hover: linear-gradient(180deg, #ffffff 0%, #eff0f3 100%);
+    --btn-bg-active: linear-gradient(180deg, #e4e6eb 0%, #eceef2 100%);
+    --btn-border: rgba(0, 0, 0, 0.09);
+    --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(0, 0, 0, 0.06), 0 3px 8px rgba(0, 0, 0, 0.04);
+    --btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 1), 0 2px 6px rgba(0, 0, 0, 0.09);
+    --btn-shadow-active: inset 0 2px 4px rgba(0, 0, 0, 0.10);
+    --btn-ink: #111113;
+
+    /* Primary Tactile Accent */
+    --pri-bg: linear-gradient(180deg, #3b3bdc 0%, #2b2bc0 100%);
+    --pri-bg-hover: linear-gradient(180deg, #4949eb 0%, #3434cf 100%);
+    --pri-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 8px rgba(43, 43, 192, 0.30);
+
+    --code-bg: #111216;
+    --code-ink: #e5e7eb;
+}
+
+html.dark-mode {
+    --bg: #0e0e10;
+    --surface: #17171a;
+    --surface-soft: #1d1d21;
+    --ink: #f4f4f6;
+    --muted: #9b9da8;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    /* Tactile Dark Button Tokens (estilo grafite escuro elevado com specular highlight) */
+    --btn-bg: linear-gradient(180deg, #2d2d32 0%, #1e1e22 100%);
+    --btn-bg-hover: linear-gradient(180deg, #36363c 0%, #25252a 100%);
+    --btn-bg-active: linear-gradient(180deg, #1b1b1f 0%, #242429 100%);
+    --btn-border: rgba(255, 255, 255, 0.13);
+    --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 6px rgba(0, 0, 0, 0.50), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.60);
+    --btn-shadow-active: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+    --btn-ink: #f5f5f7;
+
+    --pri-bg: linear-gradient(180deg, #4f4fe8 0%, #3737c9 100%);
+    --pri-bg-hover: linear-gradient(180deg, #5e5ef2 0%, #4343d8 100%);
+    --pri-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 4px 14px rgba(55, 55, 201, 0.45);
+
+    --code-bg: #09090b;
+    --code-ink: #e5e7eb;
+}
 
 /* ---------- Base ---------- */
 body, .swagger-ui {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
-    background: #fafbfc !important;
+    background: var(--bg) !important;
+    color: var(--ink) !important;
+    transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 code, pre, .swagger-ui .microlight {
@@ -16,219 +74,463 @@ code, pre, .swagger-ui .microlight {
 
 /* ---------- Topbar ---------- */
 .swagger-ui .topbar {
-    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%) !important;
+    background: var(--surface) !important;
+    border-bottom: 1px solid var(--border) !important;
     padding: 12px 0 !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
 }
 
-.swagger-ui .topbar .download-url-wrapper {
-    display: none !important;
+html.dark-mode .swagger-ui .topbar {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* ---------- Card do Info (capa) ---------- */
+.swagger-ui .topbar .download-url-wrapper .select-label {
+    color: var(--muted) !important;
+    font-weight: 500 !important;
+    font-size: 13px !important;
+}
+
+.swagger-ui .topbar .download-url-wrapper select {
+    background: var(--btn-bg) !important;
+    color: var(--btn-ink) !important;
+    border: 1px solid var(--btn-border) !important;
+    border-radius: 9999px !important;
+    padding: 7px 16px !important;
+    box-shadow: var(--btn-shadow) !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+}
+
+/* ---------- Card do Info ---------- */
 .swagger-ui .info {
-    margin: 20px 0 !important;
-    padding: 24px !important;
-    background: white !important;
-    border-radius: 12px !important;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.06) !important;
+    margin: 22px 0 !important;
+    padding: 26px 28px !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
+}
+
+html.dark-mode .swagger-ui .info {
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
 }
 
 .swagger-ui .info .title {
     font-size: 28px !important;
     font-weight: 700 !important;
-    color: #111827 !important;
+    color: var(--ink) !important;
+    letter-spacing: -0.02em !important;
 }
 
-.swagger-ui .info .title small {
-    background: #dbeafe !important;
-    color: #1e40af !important;
-    font-size: 12px !important;
+.swagger-ui .info .title small,
+.swagger-ui .info .title small.version-stamp {
+    background: var(--btn-bg) !important;
+    color: var(--btn-ink) !important;
+    border: 1px solid var(--btn-border) !important;
+    box-shadow: var(--btn-shadow) !important;
+    font-size: 11px !important;
     padding: 3px 10px !important;
-    border-radius: 6px !important;
+    border-radius: 9999px !important;
+    vertical-align: middle !important;
 }
 
-.swagger-ui .info .description {
-    color: #4b5563 !important;
+.swagger-ui .info .title small pre,
+.swagger-ui .info .title small.version-stamp pre {
+    color: var(--btn-ink) !important;
+    background: transparent !important;
+    font-weight: 700 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Melhorias adicionais de contraste no tema claro (markdown tables, inline code, links, badges) */
+.swagger-ui .info .description code,
+.swagger-ui .markdown code,
+.swagger-ui .renderedMarkdown code {
+    background: var(--surface-soft) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 6px !important;
+    padding: 2px 6px !important;
+    font-size: 12.5px !important;
+}
+
+.swagger-ui .info .description pre,
+.swagger-ui .markdown pre,
+.swagger-ui .renderedMarkdown pre {
+    background: var(--code-bg) !important;
+    color: var(--code-ink) !important;
+    border-radius: 12px !important;
+    padding: 14px 16px !important;
+    border: 1px solid var(--border) !important;
+    overflow-x: auto !important;
+}
+
+.swagger-ui .info .description pre code,
+.swagger-ui .markdown pre code,
+.swagger-ui .renderedMarkdown pre code {
+    background: transparent !important;
+    color: var(--code-ink) !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+.swagger-ui .info .description table,
+.swagger-ui .markdown table,
+.swagger-ui .renderedMarkdown table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 14px 0 !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+}
+
+.swagger-ui .info .description table th,
+.swagger-ui .info .description table td {
+    border-bottom: 1px solid var(--border) !important;
+    padding: 9px 12px !important;
+    text-align: left !important;
+    font-size: 13px !important;
+}
+
+.swagger-ui .info .description table th {
+    background: var(--surface-soft) !important;
+    color: var(--ink) !important;
+    font-weight: 600 !important;
+}
+
+.swagger-ui .info .description table td {
+    color: var(--muted) !important;
+}
+
+.swagger-ui .info .description blockquote {
+    border-left: 3px solid #4f4fe8 !important;
+    background: var(--surface-soft) !important;
+    margin: 14px 0 !important;
+    padding: 10px 14px !important;
+    border-radius: 0 10px 10px 0 !important;
+    color: var(--muted) !important;
+}
+
+.swagger-ui .info .description,
+.swagger-ui .info .description p,
+.swagger-ui .info .description li {
+    color: var(--muted) !important;
     font-size: 14px !important;
     line-height: 1.7 !important;
 }
 
-.swagger-ui .info .description h2 {
-    font-size: 18px !important;
-    font-weight: 600 !important;
-    color: #111827 !important;
-    margin-top: 20px !important;
-    padding-bottom: 6px !important;
-    border-bottom: 1px solid #e5e7eb !important;
+.swagger-ui .info .description h2,
+.swagger-ui .info .description strong {
+    color: var(--ink) !important;
 }
 
-/* ---------- Cabeçalhos das tags (aparência de barra separadora) ---------- */
+.swagger-ui .info .description h2 {
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    margin-top: 20px !important;
+    padding-bottom: 6px !important;
+    border-bottom: 1px solid var(--border) !important;
+}
+
+.swagger-ui .info a {
+    color: #5b6cf9 !important;
+}
+
+/* ---------- Scheme Container (Servers + Authorize) ---------- */
+.swagger-ui .scheme-container {
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 16px !important;
+    padding: 16px 22px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03) !important;
+    margin: 0 0 18px 0 !important;
+}
+
+.swagger-ui .servers-title,
+.swagger-ui .servers > label {
+    color: var(--muted) !important;
+}
+
+/* ---------- BOTÕES ESTILO TACTILE UI (Claro e Escuro) ---------- */
+.swagger-ui .btn,
+.swagger-ui .btn.try-out__btn,
+.swagger-ui .btn.cancel,
+.swagger-ui .btn-clear,
+.swagger-ui .btn.authorize,
+.swagger-ui .copy-to-clipboard {
+    background: var(--btn-bg) !important;
+    color: var(--btn-ink) !important;
+    border: 1px solid var(--btn-border) !important;
+    border-radius: 9999px !important;
+    box-shadow: var(--btn-shadow) !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    padding: 8px 18px !important;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease !important;
+}
+
+.swagger-ui .btn:hover,
+.swagger-ui .btn.try-out__btn:hover,
+.swagger-ui .btn.authorize:hover {
+    background: var(--btn-bg-hover) !important;
+    box-shadow: var(--btn-shadow-hover) !important;
+}
+
+.swagger-ui .btn:active,
+.swagger-ui .btn.try-out__btn:active,
+.swagger-ui .btn.authorize:active {
+    background: var(--btn-bg-active) !important;
+    box-shadow: var(--btn-shadow-active) !important;
+    transform: translateY(1px) !important;
+}
+
+.swagger-ui .btn.authorize svg {
+    fill: #22c55e !important;
+}
+
+.swagger-ui .btn.execute {
+    background: var(--pri-bg) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    border-radius: 9999px !important;
+    box-shadow: var(--pri-shadow) !important;
+    padding: 9px 24px !important;
+}
+
+.swagger-ui .btn.execute:hover {
+    background: var(--pri-bg-hover) !important;
+}
+
+.swagger-ui .btn.execute:active {
+    transform: translateY(1px) !important;
+}
+
+/* Botões circulares de ícones (ex.: copiar) */
+.swagger-ui .copy-to-clipboard {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* ---------- Barra de busca ---------- */
+.swagger-ui .filter .operation-filter-input {
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 9999px !important;
+    padding: 11px 18px !important;
+    font-size: 14px !important;
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}
+
+.swagger-ui .filter .operation-filter-input:focus {
+    outline: none !important;
+    border-color: #5b6cf9 !important;
+    box-shadow: 0 0 0 3px rgba(91, 108, 249, 0.18) !important;
+}
+
+/* ---------- Cabeçalhos das tags ---------- */
 .swagger-ui .opblock-tag-section h3.opblock-tag {
-    background: #f3f4f6 !important;
-    border-radius: 8px !important;
-    padding: 12px 20px !important;
-    font-size: 18px !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 14px !important;
+    padding: 13px 20px !important;
+    font-size: 17px !important;
     font-weight: 700 !important;
-    color: #111827 !important;
-    border-bottom: 2px solid #e5e7eb !important;
-    margin-top: 24px !important;
+    color: var(--ink) !important;
+    margin-top: 22px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
 }
 
 .swagger-ui .opblock-tag-section h3.opblock-tag small {
-    color: #6b7280 !important;
+    color: var(--muted) !important;
     font-size: 13px !important;
     font-weight: 400 !important;
     margin-left: 12px !important;
 }
 
-/* ---------- Endpoints ---------- */
+.swagger-ui .opblock-tag-section h3.opblock-tag a,
+.swagger-ui .opblock-tag-section h3.opblock-tag span {
+    color: var(--ink) !important;
+}
+
+/* ---------- Endpoints (Opblocks) ---------- */
 .swagger-ui .opblock {
-    border-radius: 8px !important;
-    margin: 8px 0 !important;
-    border: 1px solid #e5e7eb !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;
-    border-left: 4px solid !important;
+    border-radius: 16px !important;
+    margin: 10px 0 !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03) !important;
     overflow: hidden !important;
 }
 
-/* Cores por método */
-.swagger-ui .opblock.opblock-get {
-    background: #eff6ff !important;
-    border-left-color: #3b82f6 !important;
-    border-color: #dbeafe !important;
-}
-.swagger-ui .opblock.opblock-get .opblock-summary-method {
-    background: #3b82f6 !important;
+html.dark-mode .swagger-ui .opblock {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
 }
 
-.swagger-ui .opblock.opblock-post {
-    background: #ecfdf5 !important;
-    border-left-color: #10b981 !important;
-    border-color: #d1fae5 !important;
-}
-.swagger-ui .opblock.opblock-post .opblock-summary-method {
-    background: #10b981 !important;
+.swagger-ui .opblock .opblock-summary {
+    border: none !important;
+    padding: 10px 14px !important;
 }
 
-.swagger-ui .opblock.opblock-put {
-    background: #fffbeb !important;
-    border-left-color: #f59e0b !important;
-    border-color: #fef3c7 !important;
-}
-.swagger-ui .opblock.opblock-put .opblock-summary-method {
-    background: #f59e0b !important;
-}
-
-.swagger-ui .opblock.opblock-delete {
-    background: #fef2f2 !important;
-    border-left-color: #ef4444 !important;
-    border-color: #fee2e2 !important;
-}
-.swagger-ui .opblock.opblock-delete .opblock-summary-method {
-    background: #ef4444 !important;
-}
-
+/* Badges de método HTTP no estilo Tactile Pill */
 .swagger-ui .opblock .opblock-summary-method {
-    border-radius: 6px !important;
+    border-radius: 9999px !important;
     font-weight: 700 !important;
     font-size: 11px !important;
-    padding: 6px 10px !important;
-    min-width: 60px !important;
-    text-shadow: none !important;
+    padding: 6px 14px !important;
+    min-width: 68px !important;
+    color: #ffffff !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.18) !important;
 }
+
+.swagger-ui .opblock.opblock-get .opblock-summary-method    { background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important; }
+.swagger-ui .opblock.opblock-post .opblock-summary-method   { background: linear-gradient(180deg, #10b981 0%, #059669 100%) !important; }
+.swagger-ui .opblock.opblock-put .opblock-summary-method    { background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%) !important; }
+.swagger-ui .opblock.opblock-delete .opblock-summary-method { background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%) !important; }
 
 .swagger-ui .opblock .opblock-summary-path {
     font-family: 'JetBrains Mono', monospace !important;
     font-size: 13px !important;
-    color: #111827 !important;
-    font-weight: 500 !important;
+    color: var(--ink) !important;
+    font-weight: 600 !important;
 }
 
 .swagger-ui .opblock .opblock-summary-description {
-    color: #6b7280 !important;
+    color: var(--muted) !important;
     font-size: 13px !important;
 }
 
-/* ---------- Corpo expandido ---------- */
+/* ---------- Corpo expandido, Tabelas e Inputs ---------- */
 .swagger-ui .opblock-body {
-    background: white !important;
+    background: var(--surface-soft) !important;
+    border-top: 1px solid var(--border) !important;
     padding: 20px !important;
 }
 
-.swagger-ui .opblock-description-wrapper p {
-    color: #4b5563 !important;
-    font-size: 14px !important;
-    line-height: 1.7 !important;
+.swagger-ui .opblock .opblock-section-header {
+    background: var(--surface) !important;
+    border-bottom: 1px solid var(--border) !important;
+    box-shadow: none !important;
 }
 
-/* ---------- Tabela de parâmetros ---------- */
-.swagger-ui table thead tr th {
-    color: #374151 !important;
-    font-weight: 600 !important;
-    font-size: 12px !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
-    border-bottom: 2px solid #e5e7eb !important;
-    padding: 10px !important;
+.swagger-ui .opblock .opblock-section-header h4,
+.swagger-ui .opblock-body h4,
+.swagger-ui .opblock-body h5,
+.swagger-ui .responses-inner h4,
+.swagger-ui .responses-inner h5,
+.swagger-ui table thead tr th,
+.swagger-ui table tbody tr td,
+.swagger-ui .parameter__name,
+.swagger-ui .opblock-description-wrapper p,
+.swagger-ui .opblock-description-wrapper li {
+    color: var(--ink) !important;
 }
 
-.swagger-ui .parameter__name {
-    font-family: 'JetBrains Mono', monospace !important;
-    font-weight: 500 !important;
-    color: #111827 !important;
+.swagger-ui .parameter__type,
+.swagger-ui .parameter__in,
+.swagger-ui .response-col_description p {
+    color: var(--muted) !important;
 }
 
-/* ---------- Botões ---------- */
-.swagger-ui .btn {
-    border-radius: 8px !important;
-    font-weight: 500 !important;
-    font-size: 13px !important;
-    padding: 8px 16px !important;
+.swagger-ui input[type=text],
+.swagger-ui input[type=password],
+.swagger-ui input[type=search],
+.swagger-ui input[type=email],
+.swagger-ui textarea,
+.swagger-ui select {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 10px !important;
+    padding: 8px 12px !important;
 }
 
-.swagger-ui .btn.execute {
-    background: #2563eb !important;
-    color: white !important;
-    border-color: #2563eb !important;
-    font-weight: 600 !important;
-}
-
-.swagger-ui .btn.execute:hover {
-    background: #1d4ed8 !important;
-}
-
-/* ---------- Área de código (resposta) ---------- */
+/* ---------- Área de código (respostas) ---------- */
 .swagger-ui .highlight-code,
 .swagger-ui .microlight {
-    background: #0f172a !important;
-    border-radius: 8px !important;
+    background: var(--code-bg) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 12px !important;
     padding: 14px !important;
-    color: #e2e8f0 !important;
+    color: var(--code-ink) !important;
     font-size: 12px !important;
     line-height: 1.6 !important;
 }
 
-.swagger-ui .microlight .string { color: #86efac !important; }
-.swagger-ui .microlight .number { color: #fbbf24 !important; }
-.swagger-ui .microlight .boolean { color: #f472b6 !important; }
-.swagger-ui .microlight .key { color: #60a5fa !important; }
-
-/* ---------- Barra de busca ---------- */
-.swagger-ui .filter .operation-filter-input {
-    border: 1px solid #d1d5db !important;
-    border-radius: 8px !important;
-    padding: 10px 14px !important;
-    font-size: 14px !important;
-    background: white !important;
+/* ---------- Modais (Authorize) e Ícones SVG no Dark Mode ---------- */
+.swagger-ui .dialog-ux .modal-ux {
+    background: var(--surface) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35) !important;
 }
 
-.swagger-ui .filter .operation-filter-input:focus {
-    outline: none !important;
-    border-color: #2563eb !important;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1) !important;
+.swagger-ui .dialog-ux .modal-ux-header h3,
+.swagger-ui .dialog-ux .modal-ux-content h4,
+.swagger-ui .dialog-ux .modal-ux-content p,
+.swagger-ui .dialog-ux .modal-ux-content label {
+    color: var(--ink) !important;
 }
 
-/* ---------- Esconde seção de schemas ---------- */
+html.dark-mode .swagger-ui .arrow,
+html.dark-mode .swagger-ui .opblock-summary-control svg,
+html.dark-mode .swagger-ui .expand-operation svg,
+html.dark-mode .swagger-ui .close-modal svg {
+    fill: #e5e7eb !important;
+}
+
+html.dark-mode .swagger-ui select option {
+    background: #1d1d21 !important;
+    color: #f4f4f6 !important;
+}
+
+/* ---------- Esconde seção de schemas do rodapé ---------- */
 .swagger-ui section.models {
     display: none !important;
+}
+
+/* ---------- Botão Flutuante Tactile de Alternar Tema ---------- */
+#tactile-theme-toggle {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 9999px;
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    color: var(--btn-ink);
+    box-shadow: var(--btn-shadow);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+#tactile-theme-toggle:hover {
+    background: var(--btn-bg-hover);
+    box-shadow: var(--btn-shadow-hover);
+}
+
+#tactile-theme-toggle:active {
+    background: var(--btn-bg-active);
+    box-shadow: var(--btn-shadow-active);
+    transform: translateY(1px);
+}
+
+#tactile-theme-toggle .tactile-icon {
+    font-size: 15px;
+    line-height: 1;
 }

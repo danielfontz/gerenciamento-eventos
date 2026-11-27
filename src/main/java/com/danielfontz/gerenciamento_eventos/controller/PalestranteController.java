@@ -1,7 +1,9 @@
 package com.danielfontz.gerenciamento_eventos.controller;
 
+import com.danielfontz.gerenciamento_eventos.dto.ApiError;
 import com.danielfontz.gerenciamento_eventos.assembler.PalestranteModelAssembler;
-import com.danielfontz.gerenciamento_eventos.model.Palestrante;
+import com.danielfontz.gerenciamento_eventos.dto.PalestranteRequest;
+import com.danielfontz.gerenciamento_eventos.dto.PalestranteResponse;
 import com.danielfontz.gerenciamento_eventos.service.PalestranteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,11 +37,11 @@ public class PalestranteController {
 
     private final PalestranteService service;
     private final PalestranteModelAssembler assembler;
-    private final PagedResourcesAssembler<Palestrante> pagedResourcesAssembler;
+    private final PagedResourcesAssembler<PalestranteResponse> pagedResourcesAssembler;
 
     public PalestranteController(PalestranteService service,
                                  PalestranteModelAssembler assembler,
-                                 PagedResourcesAssembler<Palestrante> pagedResourcesAssembler) {
+                                 PagedResourcesAssembler<PalestranteResponse> pagedResourcesAssembler) {
         this.service = service;
         this.assembler = assembler;
         this.pagedResourcesAssembler = pagedResourcesAssembler;
@@ -110,15 +112,14 @@ public class PalestranteController {
                         """
                             )
                     )
-            ),
-            @ApiResponse(responseCode = "500", description = "Erro interno no servidor", content = @Content)
+            )
     })
     @GetMapping
-    public ResponseEntity<PagedModel<EntityModel<Palestrante>>> getAllPalestrantes(
+    public ResponseEntity<PagedModel<EntityModel<PalestranteResponse>>> getAllPalestrantes(
             @ParameterObject
             @PageableDefault(size = 10, page = 0, sort = "id")
             Pageable pageable) {
-        Page<Palestrante> page = service.listar(pageable);
+        Page<PalestranteResponse> page = service.listar(pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -144,7 +145,7 @@ public class PalestranteController {
                     description = "Palestrante encontrado com sucesso",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Palestrante.class),
+                            schema = @Schema(implementation = PalestranteResponse.class),
                             examples = @ExampleObject(
                                     name = "Exemplo de palestrante",
                                     value = """
@@ -164,17 +165,10 @@ public class PalestranteController {
                             )
                     )
             ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Palestrante não encontrado com o ID informado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o palestrante com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Palestrante não encontrado com o ID informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
-    public EntityModel<Palestrante> getPalestranteById(
+    public EntityModel<PalestranteResponse> getPalestranteById(
             @Parameter(
                     description = "ID do palestrante a ser buscado",
                     example = "1",
@@ -233,18 +227,13 @@ public class PalestranteController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Payload inválido (validação falhou) ou e-mail duplicado",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                    {
-                      "timestamp": "2026-10-09T10:30:00",
-                      "status": 400,
-                      "error": "Bad Request",
-                      "path": "/palestrantes"
-                    }
-                    """)
-                    )
+                    description = "Dados inválidos (erro de validação ou JSON malformado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Já existe um palestrante cadastrado com o mesmo e-mail",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
             )
     })
     @PostMapping
@@ -254,7 +243,7 @@ public class PalestranteController {
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Palestrante.class),
+                            schema = @Schema(implementation = PalestranteRequest.class),
                             examples = {
                                     @ExampleObject(
                                             name = "Palestrante completo",
@@ -280,9 +269,9 @@ public class PalestranteController {
                             }
                     )
             )
-            @RequestBody @Valid Palestrante newPalestrante) {
+            @RequestBody @Valid PalestranteRequest newPalestrante) {
 
-        EntityModel<Palestrante> entityModel = assembler.toModel(service.criar(newPalestrante));
+        EntityModel<PalestranteResponse> entityModel = assembler.toModel(service.criar(newPalestrante));
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
                 .body(entityModel);
     }
@@ -316,16 +305,17 @@ public class PalestranteController {
                     """)
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Já existe outro palestrante cadastrado com o mesmo e-mail", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
-    public ResponseEntity<EntityModel<Palestrante>> updateOrCreatePalestrante(
+    public ResponseEntity<EntityModel<PalestranteResponse>> updateOrCreatePalestrante(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Novos dados do palestrante",
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Palestrante.class),
+                            schema = @Schema(implementation = PalestranteRequest.class),
                             examples = @ExampleObject(value = """
                         {
                           "nome": "Ana Silva Santos",
@@ -335,7 +325,7 @@ public class PalestranteController {
                         """)
                     )
             )
-            @RequestBody @Valid Palestrante newPalestrante,
+            @RequestBody @Valid PalestranteRequest newPalestrante,
             @Parameter(description = "ID do palestrante a ser atualizado", example = "1")
             @PathVariable Long id) {
         return ResponseEntity.ok(assembler.toModel(service.atualizarOuCriar(id, newPalestrante)));
@@ -349,8 +339,8 @@ public class PalestranteController {
             description = """
             Remove permanentemente um palestrante do sistema.
             
-            **Atenção:** se o palestrante estiver associado a algum evento, a operação 
-            pode falhar por violação de integridade referencial.
+            **Observação:** caso o palestrante esteja associado a eventos, o vínculo 
+            é removido automaticamente antes da exclusão.
             
             **Exemplo de requisição:**
             `DELETE /palestrantes/1`
@@ -358,14 +348,7 @@ public class PalestranteController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Palestrante deletado com sucesso", content = @Content),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Palestrante não encontrado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o palestrante com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Palestrante não encontrado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deletePalestrante(
@@ -390,14 +373,14 @@ public class PalestranteController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'nome' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'nome' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/nome")
-    public ResponseEntity<PagedModel<EntityModel<Palestrante>>> buscarPorNome(
+    public ResponseEntity<PagedModel<EntityModel<PalestranteResponse>>> buscarPorNome(
             @Parameter(description = "Termo a ser buscado no nome", example = "Ana", required = true)
             @RequestParam String nome,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Palestrante> page = service.buscarPorNome(nome, pageable);
+        Page<PalestranteResponse> page = service.buscarPorNome(nome, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -422,14 +405,14 @@ public class PalestranteController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'especialidade' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'especialidade' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/especialidade")
-    public ResponseEntity<PagedModel<EntityModel<Palestrante>>> buscarPorEspecialidade(
+    public ResponseEntity<PagedModel<EntityModel<PalestranteResponse>>> buscarPorEspecialidade(
             @Parameter(description = "Especialidade do palestrante", example = "Java", required = true)
             @RequestParam String especialidade,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Palestrante> page = service.buscarPorEspecialidade(especialidade, pageable);
+        Page<PalestranteResponse> page = service.buscarPorEspecialidade(especialidade, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 }

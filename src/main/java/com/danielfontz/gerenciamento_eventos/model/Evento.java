@@ -1,6 +1,5 @@
 package com.danielfontz.gerenciamento_eventos.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,9 +11,6 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
-import jakarta.validation.constraints.FutureOrPresent;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -25,27 +21,20 @@ public class Evento {
 
     private @Id @GeneratedValue Long id;
 
-    @NotBlank(message = "O título é obrigatório")
     private String titulo;
 
-    @FutureOrPresent(message = "A data deve ser hoje ou no futuro")
     private LocalDate data;
 
-    @NotNull(message = "O status é obrigatório")
     @Enumerated(EnumType.STRING)
     private StatusEvento status;
 
-    // ===== @OneToOne com Local =====
-    @OneToOne(cascade = CascadeType.MERGE)
+    @OneToOne
     @JoinColumn(name = "local_id", referencedColumnName = "id")
     private Local local;
 
-    // ===== @OneToMany com Inscricao =====
     @OneToMany(mappedBy = "evento", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonIgnore  // evita loop: Evento -> Inscricao -> Evento -> ...
     private Set<Inscricao> inscricoes = new HashSet<>();
 
-    // ===== @ManyToMany com Palestrante =====
     @ManyToMany
     @JoinTable(
             name = "evento_palestrante",
@@ -62,7 +51,6 @@ public class Evento {
         this.status = status;
     }
 
-    // Getters e Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getTitulo() { return titulo; }
@@ -77,4 +65,16 @@ public class Evento {
     public void setInscricoes(Set<Inscricao> inscricoes) { this.inscricoes = inscricoes; }
     public Set<Palestrante> getPalestrantes() { return palestrantes; }
     public void setPalestrantes(Set<Palestrante> palestrantes) { this.palestrantes = palestrantes; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Evento other)) return false;
+        return id != null && id.equals(other.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
 }

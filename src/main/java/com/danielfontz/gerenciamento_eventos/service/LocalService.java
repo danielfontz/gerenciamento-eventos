@@ -1,5 +1,8 @@
 package com.danielfontz.gerenciamento_eventos.service;
 
+import com.danielfontz.gerenciamento_eventos.dto.LocalRequest;
+import com.danielfontz.gerenciamento_eventos.dto.LocalResponse;
+import com.danielfontz.gerenciamento_eventos.exception.ConflictException;
 import com.danielfontz.gerenciamento_eventos.exception.LocalNotFoundException;
 import com.danielfontz.gerenciamento_eventos.model.Local;
 import com.danielfontz.gerenciamento_eventos.repository.LocalRepository;
@@ -9,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class LocalService {
 
     private final LocalRepository repository;
@@ -17,61 +21,71 @@ public class LocalService {
         this.repository = repository;
     }
 
-    // ----- Listar paginado -----
-    public Page<Local> listar(Pageable pageable) {
-        return repository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<LocalResponse> listar(Pageable pageable) {
+        return repository.findAll(pageable).map(LocalResponse::from);
     }
 
-    // ----- Buscar por ID -----
-    public Local buscarPorId(Long id) {
-        return repository.findById(id)
+    @Transactional(readOnly = true)
+    public LocalResponse buscarPorId(Long id) {
+        Local local = repository.findById(id)
                 .orElseThrow(() -> new LocalNotFoundException(id));
+        return LocalResponse.from(local);
     }
 
-    // ----- Criar -----
-    @Transactional
-    public Local criar(Local local) {
-        if (repository.existsByNomeIgnoreCase(local.getNome())) {
-            throw new IllegalArgumentException("Já existe um local com o nome '" + local.getNome() + "'");
+    public LocalResponse criar(LocalRequest request) {
+        if (repository.existsByNomeIgnoreCase(request.nome())) {
+            throw new ConflictException("Já existe um local com o nome '" + request.nome() + "'");
         }
-        return repository.save(local);
+        Local local = new Local(request.nome(), request.endereco(), request.cidade());
+        return LocalResponse.from(repository.save(local));
     }
 
-    // ----- Atualizar ou criar -----
-    @Transactional
-    public Local atualizarOuCriar(Long id, Local novo) {
-        return repository.findById(id)
+    public LocalResponse atualizarOuCriar(Long id, LocalRequest request) {
+        Local saved = repository.findById(id)
                 .map(local -> {
-                    local.setNome(novo.getNome());
-                    local.setEndereco(novo.getEndereco());
-                    local.setCidade(novo.getCidade());
+                    boolean nomeAlterado = !local.getNome().equalsIgnoreCase(request.nome());
+                    if (nomeAlterado && repository.existsByNomeIgnoreCase(request.nome())) {
+                        throw new ConflictException("Já existe um local com o nome '" + request.nome() + "'");
+                    }
+                    local.setNome(request.nome());
+                    local.setEndereco(request.endereco());
+                    local.setCidade(request.cidade());
                     return repository.save(local);
                 })
                 .orElseGet(() -> {
-                    novo.setId(id);
-                    return repository.save(novo);
+                    if (repository.existsByNomeIgnoreCase(request.nome())) {
+                        throw new ConflictException("Já existe um local com o nome '" + request.nome() + "'");
+                    }
+                    return repository.save(new Local(request.nome(), request.endereco(), request.cidade()));
                 });
+        return LocalResponse.from(saved);
     }
 
-    // ----- Deletar -----
-    @Transactional
     public void deletar(Long id) {
-        if (!repository.existsById(id)) {
-            throw new LocalNotFoundException(id);
+        Local local = repository.findById(id)
+                .orElseThrow(() -> new LocalNotFoundException(id));
+
+        if (local.getEvento() != null) {
+            local.getEvento().setLocal(null);
+            local.setEvento(null);
         }
-        repository.deleteById(id);
+
+        repository.delete(local);
     }
 
-    // ----- Consultas personalizadas -----
-    public Page<Local> buscarPorCidade(String cidade, Pageable pageable) {
-        return repository.findByCidadeIgnoreCase(cidade, pageable);
+    @Transactional(readOnly = true)
+    public Page<LocalResponse> buscarPorCidade(String cidade, Pageable pageable) {
+        return repository.findByCidadeIgnoreCase(cidade, pageable).map(LocalResponse::from);
     }
 
-    public Page<Local> buscarPorNome(String nome, Pageable pageable) {
-        return repository.findByNomeContainingIgnoreCase(nome, pageable);
+    @Transactional(readOnly = true)
+    public Page<LocalResponse> buscarPorNome(String nome, Pageable pageable) {
+        return repository.findByNomeContainingIgnoreCase(nome, pageable).map(LocalResponse::from);
     }
 
-    public Page<Local> buscarPorEndereco(String endereco, Pageable pageable) {
-        return repository.findByEnderecoContainingIgnoreCase(endereco, pageable);
+    @Transactional(readOnly = true)
+    public Page<LocalResponse> buscarPorEndereco(String endereco, Pageable pageable) {
+        return repository.findByEnderecoContainingIgnoreCase(endereco, pageable).map(LocalResponse::from);
     }
 }

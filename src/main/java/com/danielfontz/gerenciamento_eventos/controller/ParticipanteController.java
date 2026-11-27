@@ -1,7 +1,9 @@
 package com.danielfontz.gerenciamento_eventos.controller;
 
+import com.danielfontz.gerenciamento_eventos.dto.ApiError;
 import com.danielfontz.gerenciamento_eventos.assembler.ParticipanteModelAssembler;
-import com.danielfontz.gerenciamento_eventos.model.Participante;
+import com.danielfontz.gerenciamento_eventos.dto.ParticipanteRequest;
+import com.danielfontz.gerenciamento_eventos.dto.ParticipanteResponse;
 import com.danielfontz.gerenciamento_eventos.service.ParticipanteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,11 +37,11 @@ public class ParticipanteController {
 
     private final ParticipanteService service;
     private final ParticipanteModelAssembler assembler;
-    private final PagedResourcesAssembler<Participante> pagedResourcesAssembler;
+    private final PagedResourcesAssembler<ParticipanteResponse> pagedResourcesAssembler;
 
     public ParticipanteController(ParticipanteService service,
                                   ParticipanteModelAssembler assembler,
-                                  PagedResourcesAssembler<Participante> pagedResourcesAssembler) {
+                                  PagedResourcesAssembler<ParticipanteResponse> pagedResourcesAssembler) {
         this.service = service;
         this.assembler = assembler;
         this.pagedResourcesAssembler = pagedResourcesAssembler;
@@ -110,15 +112,14 @@ public class ParticipanteController {
                         """
                             )
                     )
-            ),
-            @ApiResponse(responseCode = "500", description = "Erro interno no servidor", content = @Content)
+            )
     })
     @GetMapping
-    public ResponseEntity<PagedModel<EntityModel<Participante>>> getAllParticipantes(
+    public ResponseEntity<PagedModel<EntityModel<ParticipanteResponse>>> getAllParticipantes(
             @ParameterObject
             @PageableDefault(size = 10, page = 0, sort = "id")
             Pageable pageable) {
-        Page<Participante> page = service.listar(pageable);
+        Page<ParticipanteResponse> page = service.listar(pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -144,7 +145,7 @@ public class ParticipanteController {
                     description = "Participante encontrado com sucesso",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Participante.class),
+                            schema = @Schema(implementation = ParticipanteResponse.class),
                             examples = @ExampleObject(
                                     name = "Exemplo de participante",
                                     value = """
@@ -164,17 +165,10 @@ public class ParticipanteController {
                             )
                     )
             ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Participante não encontrado com o ID informado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o participante com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Participante não encontrado com o ID informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
-    public EntityModel<Participante> getParticipanteById(
+    public EntityModel<ParticipanteResponse> getParticipanteById(
             @Parameter(
                     description = "ID do participante a ser buscado",
                     example = "1",
@@ -233,18 +227,13 @@ public class ParticipanteController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Payload inválido (validação falhou) ou e-mail duplicado",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                    {
-                      "timestamp": "2026-10-09T10:30:00",
-                      "status": 400,
-                      "error": "Bad Request",
-                      "path": "/participantes"
-                    }
-                    """)
-                    )
+                    description = "Dados inválidos (erro de validação ou JSON malformado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Já existe um participante cadastrado com o mesmo e-mail",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
             )
     })
     @PostMapping
@@ -254,7 +243,7 @@ public class ParticipanteController {
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Participante.class),
+                            schema = @Schema(implementation = ParticipanteRequest.class),
                             examples = {
                                     @ExampleObject(
                                             name = "Participante completo",
@@ -280,9 +269,9 @@ public class ParticipanteController {
                             }
                     )
             )
-            @RequestBody @Valid Participante newParticipante) {
+            @RequestBody @Valid ParticipanteRequest newParticipante) {
 
-        EntityModel<Participante> entityModel = assembler.toModel(service.criar(newParticipante));
+        EntityModel<ParticipanteResponse> entityModel = assembler.toModel(service.criar(newParticipante));
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
                 .body(entityModel);
     }
@@ -316,16 +305,17 @@ public class ParticipanteController {
                     """)
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Já existe outro participante cadastrado com o mesmo e-mail", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
-    public ResponseEntity<EntityModel<Participante>> updateOrCreateParticipante(
+    public ResponseEntity<EntityModel<ParticipanteResponse>> updateOrCreateParticipante(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Novos dados do participante",
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Participante.class),
+                            schema = @Schema(implementation = ParticipanteRequest.class),
                             examples = @ExampleObject(value = """
                         {
                           "nome": "João Souza Jr.",
@@ -335,7 +325,7 @@ public class ParticipanteController {
                         """)
                     )
             )
-            @RequestBody @Valid Participante newParticipante,
+            @RequestBody @Valid ParticipanteRequest newParticipante,
             @Parameter(description = "ID do participante a ser atualizado", example = "1")
             @PathVariable Long id) {
         return ResponseEntity.ok(assembler.toModel(service.atualizarOuCriar(id, newParticipante)));
@@ -358,14 +348,7 @@ public class ParticipanteController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Participante deletado com sucesso", content = @Content),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Participante não encontrado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o participante com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Participante não encontrado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteParticipante(
@@ -390,14 +373,14 @@ public class ParticipanteController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'nome' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'nome' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/buscar")
-    public ResponseEntity<PagedModel<EntityModel<Participante>>> buscarPorNome(
+    public ResponseEntity<PagedModel<EntityModel<ParticipanteResponse>>> buscarPorNome(
             @Parameter(description = "Termo a ser buscado no nome", example = "João", required = true)
             @RequestParam String nome,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Participante> page = service.buscarPorNome(nome, pageable);
+        Page<ParticipanteResponse> page = service.buscarPorNome(nome, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 }

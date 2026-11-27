@@ -473,24 +473,24 @@ gerenciamento-eventos/
 
 | Requisito | Implementação |
 |-----------|---------------|
-| Spring Boot versão mais recente | ✅ 4.1.1 |
-| Java 17+ | ✅ Java 27 |
-| Maven como gerenciador | ✅ Maven Wrapper |
-| H2 para persistência | ✅ Configurado |
-| Spring Data JPA | ✅ 5 repositórios |
-| Mínimo 5 entidades | ✅ 5 entidades |
-| `@OneToOne` | ✅ Evento ↔ Local |
-| `@OneToMany` | ✅ Evento → Inscricao, Participante → Inscricao |
-| `@ManyToMany` | ✅ Evento ↔ Palestrante |
-| Bean Validation | ✅ Em todas as entidades |
-| Enum | ✅ `StatusEvento` |
-| 5+ endpoints por entidade | ✅ 39 endpoints no total |
-| CRUD completo | ✅ Todas as entidades |
-| Paginação | ✅ Em todas as listagens |
-| Consultas personalizadas | ✅ Múltiplas por entidade |
-| Códigos HTTP corretos | ✅ 200, 201, 204, 400, 404 |
-| Swagger/OpenAPI | ✅ Springdoc 3.1.1 |
-| HATEOAS | ✅ `EntityModel`, `PagedModel` |
+| Spring Boot versão mais recente | 4.1.1 |
+| Java 17+ | Java 27 |
+| Maven como gerenciador | Maven Wrapper |
+| H2 para persistência | Configurado |
+| Spring Data JPA | 5 repositórios |
+| Mínimo 5 entidades | 5 entidades |
+| `@OneToOne` | Evento ↔ Local |
+| `@OneToMany` | Evento → Inscricao, Participante → Inscricao |
+| `@ManyToMany` | Evento ↔ Palestrante |
+| Bean Validation | Em todas as entidades |
+| Enum | `StatusEvento` |
+| 5+ endpoints por entidade | 39 endpoints no total |
+| CRUD completo | Todas as entidades |
+| Paginação | Em todas as listagens |
+| Consultas personalizadas | Múltiplas por entidade |
+| Códigos HTTP corretos | 200, 201, 204, 400, 404 |
+| Swagger/OpenAPI | Springdoc 3.1.1 |
+| HATEOAS | `EntityModel`, `PagedModel` |
 ---
 
 <p align="center">

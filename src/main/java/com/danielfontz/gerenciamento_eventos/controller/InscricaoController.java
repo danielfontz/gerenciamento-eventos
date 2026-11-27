@@ -1,7 +1,9 @@
 package com.danielfontz.gerenciamento_eventos.controller;
 
+import com.danielfontz.gerenciamento_eventos.dto.ApiError;
 import com.danielfontz.gerenciamento_eventos.assembler.InscricaoModelAssembler;
-import com.danielfontz.gerenciamento_eventos.model.Inscricao;
+import com.danielfontz.gerenciamento_eventos.dto.InscricaoRequest;
+import com.danielfontz.gerenciamento_eventos.dto.InscricaoResponse;
 import com.danielfontz.gerenciamento_eventos.service.InscricaoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -40,11 +42,11 @@ public class InscricaoController {
 
     private final InscricaoService service;
     private final InscricaoModelAssembler assembler;
-    private final PagedResourcesAssembler<Inscricao> pagedResourcesAssembler;
+    private final PagedResourcesAssembler<InscricaoResponse> pagedResourcesAssembler;
 
     public InscricaoController(InscricaoService service,
                                InscricaoModelAssembler assembler,
-                               PagedResourcesAssembler<Inscricao> pagedResourcesAssembler) {
+                               PagedResourcesAssembler<InscricaoResponse> pagedResourcesAssembler) {
         this.service = service;
         this.assembler = assembler;
         this.pagedResourcesAssembler = pagedResourcesAssembler;
@@ -119,15 +121,14 @@ public class InscricaoController {
                         """
                             )
                     )
-            ),
-            @ApiResponse(responseCode = "500", description = "Erro interno no servidor", content = @Content)
+            )
     })
     @GetMapping
-    public ResponseEntity<PagedModel<EntityModel<Inscricao>>> getAllInscricoes(
+    public ResponseEntity<PagedModel<EntityModel<InscricaoResponse>>> getAllInscricoes(
             @ParameterObject
             @PageableDefault(size = 10, page = 0, sort = "id")
             Pageable pageable) {
-        Page<Inscricao> page = service.listar(pageable);
+        Page<InscricaoResponse> page = service.listar(pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -154,7 +155,7 @@ public class InscricaoController {
                     description = "Inscrição encontrada com sucesso",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Inscricao.class),
+                            schema = @Schema(implementation = InscricaoResponse.class),
                             examples = @ExampleObject(
                                     name = "Exemplo de inscrição",
                                     value = """
@@ -187,17 +188,10 @@ public class InscricaoController {
                             )
                     )
             ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Inscrição não encontrada com o ID informado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar a inscrição com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Inscrição não encontrada com o ID informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
-    public EntityModel<Inscricao> getInscricaoById(
+    public EntityModel<InscricaoResponse> getInscricaoById(
             @Parameter(
                     description = "ID da inscrição a ser buscada",
                     example = "1",
@@ -216,8 +210,8 @@ public class InscricaoController {
             Cadastra uma nova inscrição associando um evento a um participante.
             
             **Regras de negócio:**
-            - `evento.id`: deve existir no sistema (senão retorna 404).
-            - `participante.id`: deve existir no sistema (senão retorna 404).
+            - `evento.id`: deve corresponder a um evento existente no sistema.
+            - `participante.id`: deve corresponder a um participante existente no sistema.
             - **Não é permitido** o mesmo participante se inscrever duas vezes no mesmo evento.
             - Se `dataInscricao` não for informada, o sistema usa a data/hora atual.
             - `status`: obrigatório (ex: ATIVA, PENDENTE, CANCELADA).
@@ -258,11 +252,13 @@ public class InscricaoController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Payload inválido OU inscrição duplicada",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "O participante 2 já está inscrito no evento 2")
-                    )
+                    description = "Dados inválidos (erro de validação ou JSON malformado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "O participante já está inscrito neste evento",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
             )
     })
     @PostMapping
@@ -272,17 +268,17 @@ public class InscricaoController {
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Inscricao.class),
+                            schema = @Schema(implementation = InscricaoRequest.class),
                             examples = {
                                     @ExampleObject(
                                             name = "Inscrição completa",
                                             summary = "Com data informada",
                                             value = """
                                 {
-                                  "dataInscricao": "2026-11-01T10:00:00",
+                                  "dataInscricao": "2027-01-15T10:00:00",
                                   "status": "ATIVA",
-                                  "evento": { "id": 1 },
-                                  "participante": { "id": 1 }
+                                  "evento": { "id": 2 },
+                                  "participante": { "id": 2 }
                                 }
                                 """
                                     ),
@@ -300,9 +296,9 @@ public class InscricaoController {
                             }
                     )
             )
-            @RequestBody @Valid Inscricao newInscricao) {
+            @RequestBody @Valid InscricaoRequest newInscricao) {
 
-        EntityModel<Inscricao> entityModel = assembler.toModel(service.criar(newInscricao));
+        EntityModel<InscricaoResponse> entityModel = assembler.toModel(service.criar(newInscricao));
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
                 .body(entityModel);
     }
@@ -337,16 +333,16 @@ public class InscricaoController {
                     """)
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
-    public ResponseEntity<EntityModel<Inscricao>> updateOrCreateInscricao(
+    public ResponseEntity<EntityModel<InscricaoResponse>> updateOrCreateInscricao(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Novos dados da inscrição",
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Inscricao.class),
+                            schema = @Schema(implementation = InscricaoRequest.class),
                             examples = @ExampleObject(value = """
                         {
                           "dataInscricao": "2026-11-01T10:00:00",
@@ -357,7 +353,7 @@ public class InscricaoController {
                         """)
                     )
             )
-            @RequestBody @Valid Inscricao newInscricao,
+            @RequestBody @Valid InscricaoRequest newInscricao,
             @Parameter(description = "ID da inscrição a ser atualizada", example = "1")
             @PathVariable Long id) {
         return ResponseEntity.ok(assembler.toModel(service.atualizarOuCriar(id, newInscricao)));
@@ -377,14 +373,7 @@ public class InscricaoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Inscrição deletada com sucesso", content = @Content),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Inscrição não encontrada",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar a inscrição com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Inscrição não encontrada", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteInscricao(
@@ -414,14 +403,14 @@ public class InscricaoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'status' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'status' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/status")
-    public ResponseEntity<PagedModel<EntityModel<Inscricao>>> buscarPorStatus(
+    public ResponseEntity<PagedModel<EntityModel<InscricaoResponse>>> buscarPorStatus(
             @Parameter(description = "Status da inscrição", example = "ATIVA", required = true)
             @RequestParam String status,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Inscricao> page = service.buscarPorStatus(status, pageable);
+        Page<InscricaoResponse> page = service.buscarPorStatus(status, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -441,14 +430,14 @@ public class InscricaoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "404", description = "Evento não encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Evento não encontrado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/evento/{eventoId}")
-    public ResponseEntity<PagedModel<EntityModel<Inscricao>>> buscarPorEvento(
+    public ResponseEntity<PagedModel<EntityModel<InscricaoResponse>>> buscarPorEvento(
             @Parameter(description = "ID do evento", example = "1", required = true)
             @PathVariable Long eventoId,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Inscricao> page = service.buscarPorEvento(eventoId, pageable);
+        Page<InscricaoResponse> page = service.buscarPorEvento(eventoId, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -469,14 +458,14 @@ public class InscricaoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "404", description = "Participante não encontrado", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Participante não encontrado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/participante/{participanteId}")
-    public ResponseEntity<PagedModel<EntityModel<Inscricao>>> buscarPorParticipante(
+    public ResponseEntity<PagedModel<EntityModel<InscricaoResponse>>> buscarPorParticipante(
             @Parameter(description = "ID do participante", example = "1", required = true)
             @PathVariable Long participanteId,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Inscricao> page = service.buscarPorParticipante(participanteId, pageable);
+        Page<InscricaoResponse> page = service.buscarPorParticipante(participanteId, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -496,10 +485,10 @@ public class InscricaoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Datas inválidas ou formato incorreto", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Datas inválidas ou formato incorreto", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/periodo")
-    public ResponseEntity<PagedModel<EntityModel<Inscricao>>> buscarPorIntervalo(
+    public ResponseEntity<PagedModel<EntityModel<InscricaoResponse>>> buscarPorIntervalo(
             @Parameter(
                     description = "Data inicial (formato ISO: yyyy-MM-ddTHH:mm:ss)",
                     example = "2026-01-01T00:00:00",
@@ -513,7 +502,7 @@ public class InscricaoController {
             )
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Inscricao> page = service.buscarPorIntervalo(inicio, fim, pageable);
+        Page<InscricaoResponse> page = service.buscarPorIntervalo(inicio, fim, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 }

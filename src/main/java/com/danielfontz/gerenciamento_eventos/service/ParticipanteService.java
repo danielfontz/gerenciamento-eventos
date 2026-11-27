@@ -1,5 +1,8 @@
 package com.danielfontz.gerenciamento_eventos.service;
 
+import com.danielfontz.gerenciamento_eventos.dto.ParticipanteRequest;
+import com.danielfontz.gerenciamento_eventos.dto.ParticipanteResponse;
+import com.danielfontz.gerenciamento_eventos.exception.ConflictException;
 import com.danielfontz.gerenciamento_eventos.exception.ParticipanteNotFoundException;
 import com.danielfontz.gerenciamento_eventos.model.Participante;
 import com.danielfontz.gerenciamento_eventos.repository.ParticipanteRepository;
@@ -9,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class ParticipanteService {
 
     private final ParticipanteRepository repository;
@@ -17,53 +21,55 @@ public class ParticipanteService {
         this.repository = repository;
     }
 
-    // ----- Listar paginado -----
-    public Page<Participante> listar(Pageable pageable) {
-        return repository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<ParticipanteResponse> listar(Pageable pageable) {
+        return repository.findAll(pageable).map(ParticipanteResponse::from);
     }
 
-    // ----- Buscar por ID -----
-    public Participante buscarPorId(Long id) {
-        return repository.findById(id)
+    @Transactional(readOnly = true)
+    public ParticipanteResponse buscarPorId(Long id) {
+        Participante participante = repository.findById(id)
                 .orElseThrow(() -> new ParticipanteNotFoundException(id));
+        return ParticipanteResponse.from(participante);
     }
 
-    // ----- Criar -----
-    @Transactional
-    public Participante criar(Participante participante) {
-        if (repository.existsByEmailIgnoreCase(participante.getEmail())) {
-            throw new IllegalArgumentException("Já existe um participante com o e-mail " + participante.getEmail());
+    public ParticipanteResponse criar(ParticipanteRequest request) {
+        if (repository.existsByEmailIgnoreCase(request.email())) {
+            throw new ConflictException("Já existe um participante com o e-mail " + request.email());
         }
-        return repository.save(participante);
+        Participante participante = new Participante(request.nome(), request.email(), request.telefone());
+        return ParticipanteResponse.from(repository.save(participante));
     }
 
-    // ----- Atualizar ou criar -----
-    @Transactional
-    public Participante atualizarOuCriar(Long id, Participante novo) {
-        return repository.findById(id)
+    public ParticipanteResponse atualizarOuCriar(Long id, ParticipanteRequest request) {
+        Participante saved = repository.findById(id)
                 .map(participante -> {
-                    participante.setNome(novo.getNome());
-                    participante.setEmail(novo.getEmail());
-                    participante.setTelefone(novo.getTelefone());
+                    boolean emailAlterado = !participante.getEmail().equalsIgnoreCase(request.email());
+                    if (emailAlterado && repository.existsByEmailIgnoreCase(request.email())) {
+                        throw new ConflictException("Já existe um participante com o e-mail " + request.email());
+                    }
+                    participante.setNome(request.nome());
+                    participante.setEmail(request.email());
+                    participante.setTelefone(request.telefone());
                     return repository.save(participante);
                 })
                 .orElseGet(() -> {
-                    novo.setId(id);
-                    return repository.save(novo);
+                    if (repository.existsByEmailIgnoreCase(request.email())) {
+                        throw new ConflictException("Já existe um participante com o e-mail " + request.email());
+                    }
+                    return repository.save(new Participante(request.nome(), request.email(), request.telefone()));
                 });
+        return ParticipanteResponse.from(saved);
     }
 
-    // ----- Deletar -----
-    @Transactional
     public void deletar(Long id) {
-        if (!repository.existsById(id)) {
-            throw new ParticipanteNotFoundException(id);
-        }
-        repository.deleteById(id);
+        Participante participante = repository.findById(id)
+                .orElseThrow(() -> new ParticipanteNotFoundException(id));
+        repository.delete(participante);
     }
 
-    // ----- Consulta personalizada: buscar por nome (paginado) -----
-    public Page<Participante> buscarPorNome(String nome, Pageable pageable) {
-        return repository.findByNomeContainingIgnoreCase(nome, pageable);
+    @Transactional(readOnly = true)
+    public Page<ParticipanteResponse> buscarPorNome(String nome, Pageable pageable) {
+        return repository.findByNomeContainingIgnoreCase(nome, pageable).map(ParticipanteResponse::from);
     }
 }

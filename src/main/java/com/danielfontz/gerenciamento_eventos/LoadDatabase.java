@@ -1,11 +1,13 @@
 package com.danielfontz.gerenciamento_eventos;
 
+import com.danielfontz.gerenciamento_eventos.model.ApiKey;
 import com.danielfontz.gerenciamento_eventos.model.Evento;
 import com.danielfontz.gerenciamento_eventos.model.Inscricao;
 import com.danielfontz.gerenciamento_eventos.model.Local;
 import com.danielfontz.gerenciamento_eventos.model.Palestrante;
 import com.danielfontz.gerenciamento_eventos.model.Participante;
 import com.danielfontz.gerenciamento_eventos.model.StatusEvento;
+import com.danielfontz.gerenciamento_eventos.repository.ApiKeyRepository;
 import com.danielfontz.gerenciamento_eventos.repository.EventoRepository;
 import com.danielfontz.gerenciamento_eventos.repository.InscricaoRepository;
 import com.danielfontz.gerenciamento_eventos.repository.LocalRepository;
@@ -30,13 +32,15 @@ public class LoadDatabase {
                                    ParticipanteRepository participanteRepository,
                                    LocalRepository localRepository,
                                    PalestranteRepository palestranteRepository,
-                                   InscricaoRepository inscricaoRepository) {
+                                   InscricaoRepository inscricaoRepository,
+                                   ApiKeyRepository apiKeyRepository) {
         return args -> {
 
             // ---- Locais ----
             Local l1 = localRepository.save(new Local("Centro de Convenções", "Av. Paulista, 1000", "São Paulo"));
             Local l2 = localRepository.save(new Local("Auditório Central", "Rua das Flores, 250", "Rio de Janeiro"));
             Local l3 = localRepository.save(new Local("Espaço Coworking", "Av. Afonso Pena, 500", "Belo Horizonte"));
+            localRepository.save(new Local("Expo Center Norte", "Rua José Bernardo Pinto, 333", "São Paulo"));
 
             // ---- Palestrantes ----
             Palestrante pa1 = palestranteRepository.save(new Palestrante("Ana Silva", "ana@exemplo.com", "Java"));
@@ -71,7 +75,11 @@ public class LoadDatabase {
             inscricaoRepository.save(new Inscricao(LocalDateTime.now(), "PENDENTE", e1, p2));
             inscricaoRepository.save(new Inscricao(LocalDateTime.now(), "CANCELADA", e3, p3));
 
-            log.info("Dados pré-carregados com sucesso!");
+            // ---- Chaves de API padrão para testes ----
+            apiKeyRepository.save(new ApiKey("Admin Padrão", "dev-admin-key-2026", "ADMIN"));
+            apiKeyRepository.save(new ApiKey("Usuário Padrão", "dev-user-key-2026", "USER"));
+
+            log.info("Dados pré-carregados com sucesso! Chaves de API: dev-admin-key-2026 (ADMIN), dev-user-key-2026 (USER)");
         };
     }
 }

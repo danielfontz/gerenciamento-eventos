@@ -1,7 +1,10 @@
 package com.danielfontz.gerenciamento_eventos.controller;
 
+import com.danielfontz.gerenciamento_eventos.dto.ApiError;
 import com.danielfontz.gerenciamento_eventos.assembler.EventoModelAssembler;
-import com.danielfontz.gerenciamento_eventos.model.Evento;
+import com.danielfontz.gerenciamento_eventos.dto.EventoRequest;
+import com.danielfontz.gerenciamento_eventos.dto.EventoResponse;
+import com.danielfontz.gerenciamento_eventos.dto.EventoV2Response;
 import com.danielfontz.gerenciamento_eventos.model.StatusEvento;
 import com.danielfontz.gerenciamento_eventos.service.EventoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,7 +33,7 @@ import java.time.LocalDate;
 
 /**
  * Controller responsável por todas as operações relacionadas a Eventos.
- * Expõe 8 endpoints RESTful documentados com OpenAPI/Swagger.
+ * Expõe 9 endpoints na v1.1.0 e 2 endpoints versionados (X-API-Version: 2) na v2.0.
  */
 @RestController
 @RequestMapping("/eventos")
@@ -39,14 +42,17 @@ public class EventoController {
 
     private final EventoService service;
     private final EventoModelAssembler assembler;
-    private final PagedResourcesAssembler<Evento> pagedResourcesAssembler;
+    private final PagedResourcesAssembler<EventoResponse> pagedResourcesAssembler;
+    private final PagedResourcesAssembler<EventoV2Response> pagedV2Assembler;
 
     public EventoController(EventoService service,
                             EventoModelAssembler assembler,
-                            PagedResourcesAssembler<Evento> pagedResourcesAssembler) {
+                            PagedResourcesAssembler<EventoResponse> pagedResourcesAssembler,
+                            PagedResourcesAssembler<EventoV2Response> pagedV2Assembler) {
         this.service = service;
         this.assembler = assembler;
         this.pagedResourcesAssembler = pagedResourcesAssembler;
+        this.pagedV2Assembler = pagedV2Assembler;
     }
 
     // ===================================================================
@@ -91,7 +97,10 @@ public class EventoController {
                                   "self": { "href": "http://localhost:8080/eventos/1" },
                                   "eventos": { "href": "http://localhost:8080/eventos" },
                                   "update": { "href": "http://localhost:8080/eventos/1" },
-                                  "delete": { "href": "http://localhost:8080/eventos/1" }
+                                  "delete": { "href": "http://localhost:8080/eventos/1" },
+                                  "inscricoes": { "href": "http://localhost:8080/inscricoes/evento/1" },
+                                  "local": { "href": "http://localhost:8080/locais/1" },
+                                  "palestrantes": { "href": "http://localhost:8080/palestrantes/1" }
                                 }
                               }
                             ]
@@ -106,15 +115,14 @@ public class EventoController {
                         """
                             )
                     )
-            ),
-            @ApiResponse(responseCode = "500", description = "Erro interno no servidor", content = @Content)
+            )
     })
     @GetMapping
-    public ResponseEntity<PagedModel<EntityModel<Evento>>> getAllEventos(
+    public ResponseEntity<PagedModel<EntityModel<EventoResponse>>> getAllEventos(
             @ParameterObject
             @PageableDefault(size = 10, page = 0, sort = "id")
             Pageable pageable) {
-        Page<Evento> page = service.listar(pageable);
+        Page<EventoResponse> page = service.listar(pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -139,7 +147,7 @@ public class EventoController {
                     description = "Evento encontrado com sucesso",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Evento.class),
+                            schema = @Schema(implementation = EventoResponse.class),
                             examples = @ExampleObject(
                                     name = "Exemplo de evento completo",
                                     value = """
@@ -162,24 +170,23 @@ public class EventoController {
                             "self": { "href": "http://localhost:8080/eventos/1" },
                             "eventos": { "href": "http://localhost:8080/eventos" },
                             "update": { "href": "http://localhost:8080/eventos/1" },
-                            "delete": { "href": "http://localhost:8080/eventos/1" }
+                            "delete": { "href": "http://localhost:8080/eventos/1" },
+                            "inscricoes": { "href": "http://localhost:8080/inscricoes/evento/1" },
+                            "local": { "href": "http://localhost:8080/locais/1" },
+                            "palestrantes": [
+                              { "href": "http://localhost:8080/palestrantes/1" },
+                              { "href": "http://localhost:8080/palestrantes/2" }
+                            ]
                           }
                         }
                         """
                             )
                     )
             ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Evento não encontrado com o ID informado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o evento com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Evento não encontrado com o ID informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
-    public EntityModel<Evento> getEventoById(
+    public EntityModel<EventoResponse> getEventoById(
             @Parameter(
                     description = "ID do evento a ser buscado",
                     example = "1",
@@ -239,18 +246,13 @@ public class EventoController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Payload inválido (validação falhou) ou evento duplicado",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                    {
-                      "timestamp": "2026-10-09T10:30:00",
-                      "status": 400,
-                      "error": "Bad Request",
-                      "path": "/eventos"
-                    }
-                    """)
-                    )
+                    description = "Dados inválidos (erro de validação ou JSON malformado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Evento duplicado (mesmo título e data) ou local já associado a outro evento",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
             )
     })
     @PostMapping
@@ -260,16 +262,21 @@ public class EventoController {
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Evento.class),
+                            schema = @Schema(implementation = EventoRequest.class),
                             examples = {
                                     @ExampleObject(
                                             name = "Evento completo",
-                                            summary = "Exemplo com todos os campos",
+                                            summary = "Exemplo com todos os campos (incluindo local e palestrantes)",
                                             value = """
                                 {
                                   "titulo": "DevOps Day",
-                                  "data": "2026-12-10",
-                                  "status": "PLANEJADO"
+                                  "data": "2027-06-15",
+                                  "status": "PLANEJADO",
+                                  "local": { "id": 4 },
+                                  "palestrantes": [
+                                    { "id": 1 },
+                                    { "id": 2 }
+                                  ]
                                 }
                                 """
                                     ),
@@ -279,7 +286,7 @@ public class EventoController {
                                             value = """
                                 {
                                   "titulo": "Meetup DevOps",
-                                  "data": "2026-12-15",
+                                  "data": "2027-06-20",
                                   "status": "PLANEJADO"
                                 }
                                 """
@@ -287,9 +294,9 @@ public class EventoController {
                             }
                     )
             )
-            @RequestBody @Valid Evento newEvento) {
+            @RequestBody @Valid EventoRequest newEvento) {
 
-        EntityModel<Evento> entityModel = assembler.toModel(service.criar(newEvento));
+        EntityModel<EventoResponse> entityModel = assembler.toModel(service.criar(newEvento));
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
                 .body(entityModel);
     }
@@ -323,26 +330,32 @@ public class EventoController {
                     """)
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Local informado já está associado a outro evento", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
-    public ResponseEntity<EntityModel<Evento>> updateOrCreateEvento(
+    public ResponseEntity<EntityModel<EventoResponse>> updateOrCreateEvento(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Novos dados do evento",
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Evento.class),
+                            schema = @Schema(implementation = EventoRequest.class),
                             examples = @ExampleObject(value = """
                         {
                           "titulo": "Workshop de Spring Boot 4",
-                          "data": "2026-11-20",
-                          "status": "CONFIRMADO"
+                          "data": "2027-05-20",
+                          "status": "CONFIRMADO",
+                          "local": { "id": 1 },
+                          "palestrantes": [
+                            { "id": 1 },
+                            { "id": 2 }
+                          ]
                         }
                         """)
                     )
             )
-            @RequestBody @Valid Evento newEvento,
+            @RequestBody @Valid EventoRequest newEvento,
             @Parameter(description = "ID do evento a ser atualizado", example = "1")
             @PathVariable Long id) {
         return ResponseEntity.ok(assembler.toModel(service.atualizarOuCriar(id, newEvento)));
@@ -362,14 +375,7 @@ public class EventoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Evento deletado com sucesso", content = @Content),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Evento não encontrado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o evento com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Evento não encontrado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteEvento(
@@ -394,14 +400,14 @@ public class EventoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'titulo' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'titulo' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/buscar")
-    public ResponseEntity<PagedModel<EntityModel<Evento>>> buscarPorTitulo(
+    public ResponseEntity<PagedModel<EntityModel<EventoResponse>>> buscarPorTitulo(
             @Parameter(description = "Termo a ser buscado no título do evento", example = "Spring", required = true)
             @RequestParam String titulo,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Evento> page = service.buscarPorTitulo(titulo, pageable);
+        Page<EventoResponse> page = service.buscarPorTitulo(titulo, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -426,10 +432,10 @@ public class EventoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Status inválido", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Status inválido", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/status/{status}")
-    public ResponseEntity<PagedModel<EntityModel<Evento>>> buscarPorStatus(
+    public ResponseEntity<PagedModel<EntityModel<EventoResponse>>> buscarPorStatus(
             @Parameter(
                     description = "Status do evento",
                     example = "CONFIRMADO",
@@ -438,7 +444,7 @@ public class EventoController {
             )
             @PathVariable StatusEvento status,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Evento> page = service.buscarPorStatus(status, pageable);
+        Page<EventoResponse> page = service.buscarPorStatus(status, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -456,14 +462,14 @@ public class EventoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'cidade' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro de paginação/ordenação ou versão inválido", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/cidade/{cidade}")
-    public ResponseEntity<PagedModel<EntityModel<Evento>>> buscarPorCidade(
+    public ResponseEntity<PagedModel<EntityModel<EventoResponse>>> buscarPorCidade(
             @Parameter(description = "Nome da cidade", example = "São Paulo", required = true)
             @PathVariable String cidade,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Evento> page = service.buscarPorCidade(cidade, pageable);
+        Page<EventoResponse> page = service.buscarPorCidade(cidade, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -483,10 +489,10 @@ public class EventoController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Datas inválidas ou formato incorreto", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Datas inválidas ou formato incorreto", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/periodo")
-    public ResponseEntity<PagedModel<EntityModel<Evento>>> buscarPorIntervalo(
+    public ResponseEntity<PagedModel<EntityModel<EventoResponse>>> buscarPorIntervalo(
             @Parameter(
                     description = "Data inicial (formato ISO: yyyy-MM-dd)",
                     example = "2026-11-01",
@@ -500,7 +506,173 @@ public class EventoController {
             )
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Evento> page = service.buscarPorIntervalo(inicio, fim, pageable);
+        Page<EventoResponse> page = service.buscarPorIntervalo(inicio, fim, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
+    }
+
+    // ===================================================================
+    // 10. GET /eventos (Versão 2 via header X-API-Version: 2)
+    // ===================================================================
+    @Operation(
+            summary = "Lista todos os eventos — Versão 2 (X-API-Version: 2)",
+            description = """
+            Versão 2 do endpoint de listagem de eventos, ativada pelo cabeçalho `X-API-Version: 2`.
+            
+            Retorna os eventos enriquecidos com `apiVersion`, `totalPalestrantes`, `totalInscricoes` e `resumo`,
+            mantendo paginação e links HATEOAS.
+            """
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Lista paginada V2 retornada com sucesso",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "Exemplo de resposta paginada V2",
+                                    value = """
+                        {
+                          "_embedded": {
+                            "eventoV2ResponseList": [
+                              {
+                                "apiVersion": "2",
+                                "id": 1,
+                                "titulo": "Workshop de Spring Boot",
+                                "data": "2026-12-26",
+                                "status": "PLANEJADO",
+                                "local": {
+                                  "id": 1,
+                                  "nome": "Centro de Convenções",
+                                  "endereco": "Av. Paulista, 1000",
+                                  "cidade": "São Paulo",
+                                  "_links": {
+                                    "self": { "href": "http://localhost:8080/locais/1" },
+                                    "locais": { "href": "http://localhost:8080/locais" }
+                                  }
+                                },
+                                "palestrantes": [
+                                  {
+                                    "id": 1,
+                                    "nome": "Ana Silva",
+                                    "email": "ana@exemplo.com",
+                                    "especialidade": "Java",
+                                    "_links": {
+                                      "self": { "href": "http://localhost:8080/palestrantes/1" }
+                                    }
+                                  }
+                                ],
+                                "totalPalestrantes": 2,
+                                "totalInscricoes": 2,
+                                "resumo": "Workshop de Spring Boot (2026-12-26) — São Paulo",
+                                "_links": {
+                                  "self": { "href": "http://localhost:8080/eventos/1" },
+                                  "eventos": { "href": "http://localhost:8080/eventos" },
+                                  "update": { "href": "http://localhost:8080/eventos/1" },
+                                  "delete": { "href": "http://localhost:8080/eventos/1" },
+                                  "inscricoes": { "href": "http://localhost:8080/inscricoes/evento/1" },
+                                  "local": { "href": "http://localhost:8080/locais/1" }
+                                }
+                              }
+                            ]
+                          },
+                          "_links": {
+                            "self": { "href": "http://localhost:8080/eventos?page=0&size=10" }
+                          },
+                          "page": { "size": 10, "totalElements": 3, "totalPages": 1, "number": 0 }
+                        }
+                        """
+                            )
+                    )
+            )
+    })
+    @GetMapping(headers = "X-API-Version=2")
+    public ResponseEntity<PagedModel<EntityModel<EventoV2Response>>> getAllEventosV2(
+            @Parameter(description = "Versão da API", example = "2", required = true, schema = @Schema(type = "string", defaultValue = "2", allowableValues = {"2"}))
+            @RequestHeader("X-API-Version") String apiVersion,
+            @ParameterObject
+            @PageableDefault(size = 10, page = 0, sort = "id")
+            Pageable pageable) {
+        Page<EventoV2Response> page = service.listarV2(pageable);
+        PagedModel<EntityModel<EventoV2Response>> model = pagedV2Assembler.toModel(page, assembler::toModelV2);
+        return ResponseEntity.ok()
+                .header("X-API-Version", "2")
+                .body(model);
+    }
+
+    // ===================================================================
+    // 11. GET /eventos/{id} (Versão 2 via header X-API-Version: 2)
+    // ===================================================================
+    @Operation(
+            summary = "Busca um evento pelo ID — Versão 2 (X-API-Version: 2)",
+            description = """
+            Versão 2 do endpoint de busca por ID, ativada pelo cabeçalho `X-API-Version: 2`.
+            
+            Retorna o evento com `apiVersion`, `totalPalestrantes`, `totalInscricoes`, `resumo` e links HATEOAS.
+            """
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Evento V2 encontrado com sucesso",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = EventoV2Response.class),
+                            examples = @ExampleObject(
+                                    name = "Exemplo de evento V2",
+                                    value = """
+                        {
+                          "apiVersion": "2",
+                          "id": 1,
+                          "titulo": "Workshop de Spring Boot",
+                          "data": "2026-12-26",
+                          "status": "PLANEJADO",
+                          "local": {
+                            "id": 1,
+                            "nome": "Centro de Convenções",
+                            "endereco": "Av. Paulista, 1000",
+                            "cidade": "São Paulo",
+                            "_links": { "self": { "href": "http://localhost:8080/locais/1" } }
+                          },
+                          "palestrantes": [
+                            {
+                              "id": 1,
+                              "nome": "Ana Silva",
+                              "email": "ana@exemplo.com",
+                              "especialidade": "Java",
+                              "_links": { "self": { "href": "http://localhost:8080/palestrantes/1" } }
+                            }
+                          ],
+                          "totalPalestrantes": 2,
+                          "totalInscricoes": 2,
+                          "resumo": "Workshop de Spring Boot (2026-12-26) — São Paulo",
+                          "_links": {
+                            "self": { "href": "http://localhost:8080/eventos/1" },
+                            "eventos": { "href": "http://localhost:8080/eventos" },
+                            "update": { "href": "http://localhost:8080/eventos/1" },
+                            "delete": { "href": "http://localhost:8080/eventos/1" },
+                            "inscricoes": { "href": "http://localhost:8080/inscricoes/evento/1" },
+                            "local": { "href": "http://localhost:8080/locais/1" }
+                          }
+                        }
+                        """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Evento não encontrado com o ID informado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
+            )
+    })
+    @GetMapping(value = "/{id}", headers = "X-API-Version=2")
+    public ResponseEntity<EntityModel<EventoV2Response>> getEventoByIdV2(
+            @Parameter(description = "Versão da API", example = "2", required = true, schema = @Schema(type = "string", defaultValue = "2", allowableValues = {"2"}))
+            @RequestHeader("X-API-Version") String apiVersion,
+            @Parameter(description = "ID do evento a ser buscado", example = "1", required = true)
+            @PathVariable Long id) {
+        EventoV2Response dto = service.buscarPorIdV2(id);
+        return ResponseEntity.ok()
+                .header("X-API-Version", "2")
+                .body(assembler.toModelV2(dto));
     }
 }

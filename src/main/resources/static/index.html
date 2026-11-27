@@ -9,12 +9,57 @@
     <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<aside class="side">
+<section id="login-screen" class="login-wrap" hidden>
+    <div class="login-card">
+        <div class="login-brand">Eventos<small>painel de gestão</small></div>
+        <div class="login-tabs" role="tablist">
+            <button type="button" class="tab on" id="tab-in" role="tab" aria-selected="true">Entrar</button>
+            <button type="button" class="tab" id="tab-new" role="tab" aria-selected="false">Gerar Chave</button>
+        </div>
+
+        <form id="form-login" class="login-form">
+            <div id="login-err"></div>
+            <label>Chave de API (X-API-Key)
+                <input name="chave" id="in-chave" placeholder="Ex: dev-admin-key-2026" autocomplete="off" required>
+            </label>
+            <button class="pri" type="submit">Entrar no painel</button>
+            <div class="login-demo">
+                <span>Acesso rápido para teste:</span>
+                <div>
+                    <button type="button" class="chip-btn" data-key="dev-admin-key-2026">Admin</button>
+                    <button type="button" class="chip-btn" data-key="dev-user-key-2026">Usuário</button>
+                </div>
+            </div>
+        </form>
+
+        <form id="form-register" class="login-form" hidden>
+            <div id="reg-err"></div>
+            <label>Seu nome ou aplicação
+                <input name="proprietario" placeholder="Ex: Painel Web" maxlength="100" required>
+            </label>
+            <label>Nível de acesso
+                <select name="nivelAcesso">
+                    <option value="ADMIN">ADMIN (criar, editar e excluir)</option>
+                    <option value="USER">USER (criar e editar)</option>
+                </select>
+            </label>
+            <button class="pri" type="submit">Gerar chave e entrar</button>
+        </form>
+
+        <a class="login-doc" href="/swagger-ui.html" target="_blank" rel="noopener">Abrir documentação Swagger →</a>
+    </div>
+</section>
+
+<aside class="side" id="app-side" hidden>
     <a class="brand" href="#/">Eventos<small>painel de gestão</small></a>
     <nav id="nav"></nav>
+
+    <div class="ver-text">Versão <b>2.0</b></div>
+
+    <div id="user-box" class="user-box"></div>
     <a class="doc" href="/swagger-ui.html" target="_blank" rel="noopener">Documentação da API</a>
 </aside>
-<main id="main"></main>
+<main id="main" hidden></main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>

@@ -1,7 +1,9 @@
 package com.danielfontz.gerenciamento_eventos.controller;
 
+import com.danielfontz.gerenciamento_eventos.dto.ApiError;
 import com.danielfontz.gerenciamento_eventos.assembler.LocalModelAssembler;
-import com.danielfontz.gerenciamento_eventos.model.Local;
+import com.danielfontz.gerenciamento_eventos.dto.LocalRequest;
+import com.danielfontz.gerenciamento_eventos.dto.LocalResponse;
 import com.danielfontz.gerenciamento_eventos.service.LocalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,11 +37,11 @@ public class LocalController {
 
     private final LocalService service;
     private final LocalModelAssembler assembler;
-    private final PagedResourcesAssembler<Local> pagedResourcesAssembler;
+    private final PagedResourcesAssembler<LocalResponse> pagedResourcesAssembler;
 
     public LocalController(LocalService service,
                            LocalModelAssembler assembler,
-                           PagedResourcesAssembler<Local> pagedResourcesAssembler) {
+                           PagedResourcesAssembler<LocalResponse> pagedResourcesAssembler) {
         this.service = service;
         this.assembler = assembler;
         this.pagedResourcesAssembler = pagedResourcesAssembler;
@@ -110,15 +112,14 @@ public class LocalController {
                         """
                             )
                     )
-            ),
-            @ApiResponse(responseCode = "500", description = "Erro interno no servidor", content = @Content)
+            )
     })
     @GetMapping
-    public ResponseEntity<PagedModel<EntityModel<Local>>> getAllLocais(
+    public ResponseEntity<PagedModel<EntityModel<LocalResponse>>> getAllLocais(
             @ParameterObject
             @PageableDefault(size = 10, page = 0, sort = "id")
             Pageable pageable) {
-        Page<Local> page = service.listar(pageable);
+        Page<LocalResponse> page = service.listar(pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -144,7 +145,7 @@ public class LocalController {
                     description = "Local encontrado com sucesso",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Local.class),
+                            schema = @Schema(implementation = LocalResponse.class),
                             examples = @ExampleObject(
                                     name = "Exemplo de local",
                                     value = """
@@ -164,17 +165,10 @@ public class LocalController {
                             )
                     )
             ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Local não encontrado com o ID informado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o local com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Local não encontrado com o ID informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
-    public EntityModel<Local> getLocalById(
+    public EntityModel<LocalResponse> getLocalById(
             @Parameter(
                     description = "ID do local a ser buscado",
                     example = "1",
@@ -233,18 +227,13 @@ public class LocalController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Payload inválido ou nome de local já existente",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                    {
-                      "timestamp": "2026-10-09T10:30:00",
-                      "status": 400,
-                      "error": "Bad Request",
-                      "path": "/locais"
-                    }
-                    """)
-                    )
+                    description = "Dados inválidos (erro de validação ou JSON malformado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Já existe um local cadastrado com o mesmo nome",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))
             )
     })
     @PostMapping
@@ -254,7 +243,7 @@ public class LocalController {
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Local.class),
+                            schema = @Schema(implementation = LocalRequest.class),
                             examples = {
                                     @ExampleObject(
                                             name = "Local completo",
@@ -281,9 +270,9 @@ public class LocalController {
                             }
                     )
             )
-            @RequestBody @Valid Local newLocal) {
+            @RequestBody @Valid LocalRequest newLocal) {
 
-        EntityModel<Local> entityModel = assembler.toModel(service.criar(newLocal));
+        EntityModel<LocalResponse> entityModel = assembler.toModel(service.criar(newLocal));
         return ResponseEntity.created(entityModel.getRequiredLink(IanaLinkRelations.SELF).toUri())
                 .body(entityModel);
     }
@@ -317,16 +306,17 @@ public class LocalController {
                     """)
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Já existe outro local cadastrado com o mesmo nome", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
-    public ResponseEntity<EntityModel<Local>> updateOrCreateLocal(
+    public ResponseEntity<EntityModel<LocalResponse>> updateOrCreateLocal(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Novos dados do local",
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = Local.class),
+                            schema = @Schema(implementation = LocalRequest.class),
                             examples = @ExampleObject(value = """
                         {
                           "nome": "Centro de Convenções Paulista",
@@ -336,7 +326,7 @@ public class LocalController {
                         """)
                     )
             )
-            @RequestBody @Valid Local newLocal,
+            @RequestBody @Valid LocalRequest newLocal,
             @Parameter(description = "ID do local a ser atualizado", example = "1")
             @PathVariable Long id) {
         return ResponseEntity.ok(assembler.toModel(service.atualizarOuCriar(id, newLocal)));
@@ -350,9 +340,8 @@ public class LocalController {
             description = """
             Remove permanentemente um local do sistema.
             
-            **Atenção:** se o local estiver associado a um evento, a operação pode 
-            falhar por violação de integridade referencial. Delete o evento primeiro 
-            ou altere seu local.
+            **Observação:** caso o local esteja vinculado a algum evento, o vínculo 
+            é desfeito automaticamente antes da remoção, mantendo o evento preservado.
             
             **Exemplo de requisição:**
             `DELETE /locais/1`
@@ -360,14 +349,7 @@ public class LocalController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Local deletado com sucesso", content = @Content),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Local não encontrado",
-                    content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Não foi possível encontrar o local com id 999")
-                    )
-            )
+            @ApiResponse(responseCode = "404", description = "Local não encontrado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteLocal(
@@ -392,14 +374,14 @@ public class LocalController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'cidade' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'cidade' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/buscar")
-    public ResponseEntity<PagedModel<EntityModel<Local>>> buscarPorCidade(
+    public ResponseEntity<PagedModel<EntityModel<LocalResponse>>> buscarPorCidade(
             @Parameter(description = "Nome da cidade", example = "São Paulo", required = true)
             @RequestParam String cidade,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Local> page = service.buscarPorCidade(cidade, pageable);
+        Page<LocalResponse> page = service.buscarPorCidade(cidade, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -418,14 +400,14 @@ public class LocalController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'nome' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'nome' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/nome")
-    public ResponseEntity<PagedModel<EntityModel<Local>>> buscarPorNome(
+    public ResponseEntity<PagedModel<EntityModel<LocalResponse>>> buscarPorNome(
             @Parameter(description = "Termo a ser buscado no nome do local", example = "Centro", required = true)
             @RequestParam String nome,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Local> page = service.buscarPorNome(nome, pageable);
+        Page<LocalResponse> page = service.buscarPorNome(nome, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 
@@ -444,14 +426,14 @@ public class LocalController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Lista filtrada retornada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Parâmetro 'endereco' não informado", content = @Content)
+            @ApiResponse(responseCode = "400", description = "Parâmetro 'endereco' não informado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/endereco")
-    public ResponseEntity<PagedModel<EntityModel<Local>>> buscarPorEndereco(
+    public ResponseEntity<PagedModel<EntityModel<LocalResponse>>> buscarPorEndereco(
             @Parameter(description = "Termo a ser buscado no endereço", example = "Paulista", required = true)
             @RequestParam String endereco,
             @ParameterObject @PageableDefault(size = 10, sort = "id") Pageable pageable) {
-        Page<Local> page = service.buscarPorEndereco(endereco, pageable);
+        Page<LocalResponse> page = service.buscarPorEndereco(endereco, pageable);
         return ResponseEntity.ok(pagedResourcesAssembler.toModel(page, assembler));
     }
 }

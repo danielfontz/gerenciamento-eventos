@@ -1,9 +1,14 @@
 package com.danielfontz.gerenciamento_eventos.service;
 
+import com.danielfontz.gerenciamento_eventos.dto.InscricaoRequest;
+import com.danielfontz.gerenciamento_eventos.dto.InscricaoResponse;
+import com.danielfontz.gerenciamento_eventos.exception.ConflictException;
 import com.danielfontz.gerenciamento_eventos.exception.EventoNotFoundException;
 import com.danielfontz.gerenciamento_eventos.exception.InscricaoNotFoundException;
 import com.danielfontz.gerenciamento_eventos.exception.ParticipanteNotFoundException;
+import com.danielfontz.gerenciamento_eventos.model.Evento;
 import com.danielfontz.gerenciamento_eventos.model.Inscricao;
+import com.danielfontz.gerenciamento_eventos.model.Participante;
 import com.danielfontz.gerenciamento_eventos.repository.EventoRepository;
 import com.danielfontz.gerenciamento_eventos.repository.InscricaoRepository;
 import com.danielfontz.gerenciamento_eventos.repository.ParticipanteRepository;
@@ -15,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 @Service
+@Transactional
 public class InscricaoService {
 
     private final InscricaoRepository repository;
@@ -29,64 +35,64 @@ public class InscricaoService {
         this.participanteRepository = participanteRepository;
     }
 
-    // ----- Listar paginado -----
-    public Page<Inscricao> listar(Pageable pageable) {
-        return repository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<InscricaoResponse> listar(Pageable pageable) {
+        return repository.findAll(pageable).map(InscricaoResponse::from);
     }
 
-    // ----- Buscar por ID -----
-    public Inscricao buscarPorId(Long id) {
-        return repository.findById(id)
+    @Transactional(readOnly = true)
+    public InscricaoResponse buscarPorId(Long id) {
+        Inscricao inscricao = repository.findById(id)
                 .orElseThrow(() -> new InscricaoNotFoundException(id));
+        return InscricaoResponse.from(inscricao);
     }
 
-    // ----- Criar -----
-    @Transactional
-    public Inscricao criar(Inscricao inscricao) {
-        // 1. Validar existência do evento e participante
-        Long eventoId = inscricao.getEvento().getId();
-        Long participanteId = inscricao.getParticipante().getId();
+    public InscricaoResponse criar(InscricaoRequest request) {
+        Long eventoId = request.evento().id();
+        Long participanteId = request.participante().id();
 
-        if (!eventoRepository.existsById(eventoId)) {
-            throw new EventoNotFoundException(eventoId);
-        }
-        if (!participanteRepository.existsById(participanteId)) {
-            throw new ParticipanteNotFoundException(participanteId);
-        }
+        Evento evento = eventoRepository.findById(eventoId)
+                .orElseThrow(() -> new EventoNotFoundException(eventoId));
+        Participante participante = participanteRepository.findById(participanteId)
+                .orElseThrow(() -> new ParticipanteNotFoundException(participanteId));
 
-        // 2. Impedir duplicidade
         if (repository.existsByEventoIdAndParticipanteId(eventoId, participanteId)) {
-            throw new IllegalArgumentException(
+            throw new ConflictException(
                     "O participante " + participanteId + " já está inscrito no evento " + eventoId);
         }
 
-        // 3. Se dataInscricao não foi informada, usar agora
-        if (inscricao.getDataInscricao() == null) {
-            inscricao.setDataInscricao(LocalDateTime.now());
-        }
+        LocalDateTime data = request.dataInscricao() != null ? request.dataInscricao() : LocalDateTime.now();
+        Inscricao inscricao = new Inscricao(data, request.status(), evento, participante);
 
-        return repository.save(inscricao);
+        return InscricaoResponse.from(repository.save(inscricao));
     }
 
-    // ----- Atualizar ou criar -----
-    @Transactional
-    public Inscricao atualizarOuCriar(Long id, Inscricao novo) {
-        return repository.findById(id)
+    public InscricaoResponse atualizarOuCriar(Long id, InscricaoRequest request) {
+        Long eventoId = request.evento().id();
+        Long participanteId = request.participante().id();
+
+        Evento evento = eventoRepository.findById(eventoId)
+                .orElseThrow(() -> new EventoNotFoundException(eventoId));
+        Participante participante = participanteRepository.findById(participanteId)
+                .orElseThrow(() -> new ParticipanteNotFoundException(participanteId));
+
+        Inscricao saved = repository.findById(id)
                 .map(inscricao -> {
-                    inscricao.setDataInscricao(novo.getDataInscricao());
-                    inscricao.setStatus(novo.getStatus());
-                    inscricao.setEvento(novo.getEvento());
-                    inscricao.setParticipante(novo.getParticipante());
+                    if (request.dataInscricao() != null) {
+                        inscricao.setDataInscricao(request.dataInscricao());
+                    }
+                    inscricao.setStatus(request.status());
+                    inscricao.setEvento(evento);
+                    inscricao.setParticipante(participante);
                     return repository.save(inscricao);
                 })
                 .orElseGet(() -> {
-                    novo.setId(id);
-                    return repository.save(novo);
+                    LocalDateTime data = request.dataInscricao() != null ? request.dataInscricao() : LocalDateTime.now();
+                    return repository.save(new Inscricao(data, request.status(), evento, participante));
                 });
+        return InscricaoResponse.from(saved);
     }
 
-    // ----- Deletar -----
-    @Transactional
     public void deletar(Long id) {
         if (!repository.existsById(id)) {
             throw new InscricaoNotFoundException(id);
@@ -94,20 +100,29 @@ public class InscricaoService {
         repository.deleteById(id);
     }
 
-    // ----- Consultas personalizadas -----
-    public Page<Inscricao> buscarPorEvento(Long eventoId, Pageable pageable) {
-        return repository.findByEventoId(eventoId, pageable);
+    @Transactional(readOnly = true)
+    public Page<InscricaoResponse> buscarPorEvento(Long eventoId, Pageable pageable) {
+        if (!eventoRepository.existsById(eventoId)) {
+            throw new EventoNotFoundException(eventoId);
+        }
+        return repository.findByEventoId(eventoId, pageable).map(InscricaoResponse::from);
     }
 
-    public Page<Inscricao> buscarPorParticipante(Long participanteId, Pageable pageable) {
-        return repository.findByParticipanteId(participanteId, pageable);
+    @Transactional(readOnly = true)
+    public Page<InscricaoResponse> buscarPorParticipante(Long participanteId, Pageable pageable) {
+        if (!participanteRepository.existsById(participanteId)) {
+            throw new ParticipanteNotFoundException(participanteId);
+        }
+        return repository.findByParticipanteId(participanteId, pageable).map(InscricaoResponse::from);
     }
 
-    public Page<Inscricao> buscarPorStatus(String status, Pageable pageable) {
-        return repository.findByStatusIgnoreCase(status, pageable);
+    @Transactional(readOnly = true)
+    public Page<InscricaoResponse> buscarPorStatus(String status, Pageable pageable) {
+        return repository.findByStatusIgnoreCase(status, pageable).map(InscricaoResponse::from);
     }
 
-    public Page<Inscricao> buscarPorIntervalo(LocalDateTime inicio, LocalDateTime fim, Pageable pageable) {
-        return repository.findByDataInscricaoBetween(inicio, fim, pageable);
+    @Transactional(readOnly = true)
+    public Page<InscricaoResponse> buscarPorIntervalo(LocalDateTime inicio, LocalDateTime fim, Pageable pageable) {
+        return repository.findByDataInscricaoBetween(inicio, fim, pageable).map(InscricaoResponse::from);
     }
 }
